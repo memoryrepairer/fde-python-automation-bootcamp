@@ -3,3 +3,4 @@
 __pycache__/
 *.DS_Store
 电商经营日报_*.xlsx
+*.env
