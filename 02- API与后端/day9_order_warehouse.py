@@ -45,7 +45,6 @@ def clean_crossborder_orders(usd_rate):
 
 
 def init_db(db_path=DB_PATH):
-
     with sqlite3.connect(DB_PATH) as conn:
         cursor = conn.cursor()
         cursor.execute("""
@@ -83,6 +82,7 @@ def sync_orders_to_db(valid_df, usd_rate, rate_source, db_path=DB_PATH):
 
     print(f"同步成功{records_count}条订单")
 
+
 def query_category_report(db_path=DB_PATH):
     sql_query = """
         SELECT
@@ -99,8 +99,8 @@ def query_category_report(db_path=DB_PATH):
         df_report.columns = ["品类", "订单数", "美元总额", "人民币总额"]
         print(df_report)
 
-def query_high_value_orders(min_cny=300.0, db_path=DB_PATH):
 
+def query_high_value_orders(min_cny=300.0, db_path=DB_PATH):
     with sqlite3.connect(DB_PATH) as conn:
         cursor = conn.cursor()
         cursor.execute("""
@@ -108,9 +108,10 @@ def query_high_value_orders(min_cny=300.0, db_path=DB_PATH):
             FROM crossborder_orders
             WHERE amount_cny >= ?
             ORDER BY amount_cny DESC
-            """,(min_cny,))
+            """, (min_cny,))
         for row in cursor.fetchall():
             print(row)
+
 
 def run_pipeline():
     init_db()
