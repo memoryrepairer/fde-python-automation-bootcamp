@@ -5,3 +5,4 @@ __pycache__/
 电商经营日报_*.xlsx
 *.env
 *.db
+.env
