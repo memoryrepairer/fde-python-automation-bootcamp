@@ -22,7 +22,7 @@ API_BASE_URL = "http://127.0.0.1:8000"
 # ======================== 一、定义 3 个对接 FastAPI 的本地工具 ========================
 
 def get_category_summary() -> dict:
-    """工具 1：查询各品类订单数与金额汇总（已写好作为参考范例）"""
+    """工具 1：查询各品类订单数与金额汇总"""
     try:
         res = requests.get(f"{API_BASE_URL}/orders/summary", timeout=10)
         res.raise_for_status()
@@ -42,7 +42,7 @@ def query_orders(category: str | None = None, min_cny: float = 0.0) -> dict:
         res.raise_for_status()
         return res.json()
     except requests.exceptions.RequestException as e:
-        return {"error":f"查询明细失败：{e}"}
+        return {"error": f"查询明细失败：{e}"}
 
 
 def create_order(order_id: str, category: str, amount_usd: float) -> dict:
@@ -58,7 +58,7 @@ def create_order(order_id: str, category: str, amount_usd: float) -> dict:
         res.raise_for_status()
         return res.json()
     except requests.exceptions.RequestException as e:
-        return {"error":f"录入订单失败{e}"}
+        return {"error": f"录入订单失败:{e}"}
 
 
 # 工具路由字典：把“字符串工具名”映射到真正的 Python 函数，比写一堆 if/elif 优雅得多
@@ -67,7 +67,6 @@ TOOL_MAP = {
     "query_orders": query_orders,
     "create_order": create_order
 }
-
 
 # ======================== 二、给大模型看的 3 份工具说明书 ========================
 
@@ -94,7 +93,8 @@ TOOLS_SCHEMA = [
                 "properties": {
                     "category": {
                         "type": "string",
-                        "description": "商品品类筛选，例如 男装、女装、鞋靴；若查全部品类则不要传此参数"
+                        "enum": ["男装", "女装", "鞋靴", "其他"],
+                        "description": "商品品类筛选，每次调用只能传单个品类；若需查询多个品类，请分多次调用本工具；若查全部品类则不要传此参数"
                     },
                     "min_cny": {
                         "type": "number",
@@ -119,7 +119,8 @@ TOOLS_SCHEMA = [
                     },
                     "category": {
                         "type": "string",
-                        "description": "商品品类，归类为 男装、女装、鞋靴 或 其他"
+                        "enum": ["男装", "女装", "鞋靴", "其他"],
+                        "description": "商品品类筛选，每次调用只能传单个品类；若需查询多个品类，请分多次调用本工具；若查全部品类则不要传此参数"
                     },
                     "amount_usd": {
                         "type": "number",
@@ -160,23 +161,23 @@ def run_agent_turn(user_input: str, messages: list, max_steps: int = 5) -> str:
 
         for tool_call in ai_msg.tool_calls:
             func_name = tool_call.function.name
-            func_args = json.loads(tool_call.function.arguments or "{}")
-            print(f" [Agent 第{step}步调工具]{func_name}({func_args})")
-
-        func = TOOL_MAP.get(func_name)
-        if func:
             try:
-                result = func(**func_args)
+                func_args = json.loads(tool_call.function.arguments or "{}")
+                print(f" [Agent 第{step}步调工具]{func_name}({func_args})")
+
+                func = TOOL_MAP.get(func_name)
+                if func:
+                    result = func(**func_args)
+                else:
+                    result = {"error": f"未知工具：{func_name}"}
             except Exception as e:
                 result = {"error": f"工具执行异常：{e}"}
-        else:
-            result = {"error": f"未知工具：{func_name}"}
 
-        messages.append({
-            "role": "tool",
-            "tool_call_id": tool_call.id,
-            "content": json.dumps(result,ensure_ascii=False)
-        })
+            messages.append({
+                "role": "tool",
+                "tool_call_id": tool_call.id,
+                "content": json.dumps(result, ensure_ascii=False)
+            })
 
     return "抱歉，本次任务调用工具步骤超过上限，已安全中止。"
 
