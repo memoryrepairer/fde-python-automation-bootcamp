@@ -141,7 +141,7 @@ TOOLS_SCHEMA = [
         "type": "function",
         "function": {
             "name": "search_company_sop",
-            "description": "明确说明当用户询问物流渠道、保价、风控审批、清关关税、退换货运费等公司业务规则时必须调用",
+            "description": "检索公司跨境物流渠道、包装、保价、风控审批、清关关税、退换货等业务 SOP 规则。当用户询问公司制度或订单发货/售后流程时必须调用",
             "parameters": {
                 "type": "object",
                 "properties": {
