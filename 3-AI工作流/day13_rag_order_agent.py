@@ -35,18 +35,47 @@ def get_category_summary() -> dict:
         return {"error": f"查询汇总失败：{e}"}
 
 
-def query_orders(category: str | None = None, min_cny: float = 0.0) -> dict:
-    """工具 2：按品类和最低人民币金额筛选订单明细"""
-    params = {"min_cny": min_cny}
-    if category:
-        params["category"] = category
+def query_orders(order_id: str | None = None,
+                 category: str | None = None,
+                 min_cny: float = 0.0
+                 ) -> dict:
+    """工具 2：按单号精确查询，或按品类和最低人民币金额筛选订单明细"""
+    clean_order_id = order_id.strip().upper() if order_id else ""
+
+    # 按单号查时强制不带品类和金额阈值，防止模型多传参数漏掉目标订单
+    if clean_order_id:
+        params = {"min_cny": 0.0}
+    else:
+        params = {"min_cny": min_cny}
+        if category and category not in ("全部", "所有", "all"):
+            params["category"] = category
 
     try:
         res = requests.get(f"{API_BASE_URL}/orders", params=params, timeout=10)
         res.raise_for_status()
-        return res.json()
+        data = res.json()
     except requests.exceptions.RequestException as e:
         return {"error": f"查询明细失败：{e}"}
+
+    # 如果传了 order_id，就在工具层直接过滤出目标订单（兼容 list 和常见 dict 包装）
+    if clean_order_id:
+        if isinstance(data, list):
+            matched = [
+                item for item in data
+                if str(item.get("order_id", "")).upper() == clean_order_id
+            ]
+            return {"found": bool(matched), "count": len(matched), "orders": matched}
+
+        if isinstance(data, dict):
+            for key in ("orders", "items", "data"):
+                if isinstance(data.get(key), list):
+                    matched = [
+                        item for item in data[key]
+                        if str(item.get("order_id", "")).upper() == clean_order_id
+                    ]
+                    return {"found": bool(matched), "count": len(matched), key: matched}
+
+    return data
 
 
 def create_order(order_id: str, category: str, amount_usd: float) -> dict:
@@ -89,23 +118,19 @@ TOOLS_SCHEMA = [
     {
         "type": "function",
         "function": {
-            "name": "get_category_summary",
-            "description": "获取各商品品类的经营汇总数据（订单总数、美元总额、人民币总额）。",
-            "parameters": {"type": "object", "properties": {}, "required": []}
-        }
-    },
-    {
-        "type": "function",
-        "function": {
             "name": "query_orders",
-            "description": "按条件查询具体的跨境订单明细列表；若要查某笔指定单号（如 ORD010），可不传 category 拉取列表后核对。",
+            "description": "查询跨境订单明细。支持按单号精确查询（传 order_id），或按品类/最低人民币金额筛选。",
             "parameters": {
                 "type": "object",
                 "properties": {
+                    "order_id": {
+                        "type": "string",
+                        "description": "订单编号精确查询，例如 ORD010；按单号查询时只需传此参数，不要再传 category 或 min_cny"
+                    },
                     "category": {
                         "type": "string",
                         "enum": ["男装", "女装", "鞋靴", "其他"],
-                        "description": "商品品类筛选，每次调用只能传单个品类；若查全部或按单号查找请不要传此参数"
+                        "description": "商品品类筛选，每次调用只能传单个品类；查全部或按单号查询时不要传此参数"
                     },
                     "min_cny": {
                         "type": "number",
@@ -116,45 +141,7 @@ TOOLS_SCHEMA = [
             }
         }
     },
-    {
-        "type": "function",
-        "function": {
-            "name": "create_order",
-            "description": "向订单数据库新增或更新一笔美元订单，系统会自动按实时汇率折算人民币并落库。",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "order_id": {"type": "string", "description": "订单编号，至少 3 位字符，例如 ORD018"},
-                    "category": {
-                        "type": "string",
-                        "enum": ["男装", "女装", "鞋靴", "其他"],
-                        "description": "商品品类"
-                    },
-                    "amount_usd": {"type": "number", "description": "美元金额，必须大于 0"}
-                },
-                "required": ["order_id", "category", "amount_usd"]
-            }
-        }
-    },
 
-{
-        "type": "function",
-        "function": {
-            "name": "search_company_sop",
-            "description": "检索公司跨境物流渠道、包装、保价、风控审批、清关关税、退换货等业务 SOP 规则。当用户询问公司制度或订单发货/售后流程时必须调用",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "query": {"type": "string", "description": "检索关键词或问题，例如“高价值订单 保价 主管审批” 或 “鞋靴 退换货 运费”"},
-                    "top_k": {
-                        "type": "integer",
-                        "description": "返回最相关条款数量,默认 2（查复杂跨规则问题时可传 3）"
-                    },
-                },
-                "required": ["query"]
-            }
-        }
-    }
 ]
 
 

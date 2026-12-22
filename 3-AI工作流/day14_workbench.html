@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>跨境订单 AI 经营工作台</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --panel: #ffffff;
+      --border: #e5e7eb;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --ok: #10b981;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      overflow: hidden;
+    }
+    /* 左侧边栏 */
+    .sidebar {
+      width: 320px;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 20px;
+      gap: 18px;
+      overflow-y: auto;
+    }
+    .brand h1 { font-size: 18px; font-weight: 700; margin-bottom: 6px; }
+    .status-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .dot.online { background: var(--ok); }
+    .dot.offline { background: var(--err); }
+
+    .section-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .refresh-btn {
+      background: none;
+      border: none;
+      color: var(--primary);
+      cursor: pointer;
+      font-size: 12px;
+    }
+    .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .kpi-card {
+      background: #f9fafb;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); }
+    .kpi-value { font-size: 17px; font-weight: 700; margin-top: 4px; color: var(--text); }
+
+    .cat-list { display: flex; flex-direction: column; gap: 8px; }
+    .cat-item {
+      background: #f9fafb;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 13px;
+    }
+    .cat-head { display: flex; justify-content: space-between; font-weight: 600; margin-bottom: 4px; }
+    .cat-sub { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; }
+
+    .quick-list { display: flex; flex-direction: column; gap: 8px; }
+    .quick-btn {
+      text-align: left;
+      background: #eff6ff;
+      border: 1px solid #dbeafe;
+      color: #1e40af;
+      padding: 9px 11px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      line-height: 1.4;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .quick-btn:hover { background: #dbeafe; }
+
+    .reset-btn {
+      margin-top: auto;
+      padding: 10px;
+      border: 1px solid var(--border);
+      background: #fff;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      color: var(--text);
+    }
+    .reset-btn:hover { background: #f3f4f6; }
+
+    /* 右侧聊天区 */
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+    .chat-header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 14px;
+    }
+    .session-tag {
+      font-size: 12px;
+      color: var(--muted);
+      background: #f3f4f6;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+    .chat-box {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .msg-row { display: flex; flex-direction: column; max-width: 78%; }
+    .msg-row.user { align-self: flex-end; align-items: flex-end; }
+    .msg-row.assistant { align-self: flex-start; align-items: flex-start; }
+    .bubble {
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 14px;
+      line-height: 1.6;
+      word-break: break-word;
+    }
+    .msg-row.user .bubble {
+      background: var(--primary);
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+    .msg-row.assistant .bubble {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+    }
+    /* 工具调用轨迹折叠面板 */
+    .trace-box {
+      margin-top: 6px;
+      width: 100%;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 12px;
+      color: #475569;
+    }
+    .trace-box summary { cursor: pointer; font-weight: 600; user-select: none; }
+    .trace-item {
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px dashed #cbd5e1;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+    }
+    .badge-ok { color: var(--ok); font-weight: 700; }
+    .badge-err { color: var(--err); font-weight: 700; }
+
+    .input-bar {
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      gap: 12px;
+    }
+    .input-bar textarea {
+      flex: 1;
+      resize: none;
+      height: 46px;
+      padding: 11px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+    }
+    .input-bar textarea:focus { border-color: var(--primary); }
+    .send-btn {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 0 22px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .send-btn:hover { background: var(--primary-hover); }
+    .send-btn:disabled { background: #93c5fd; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <h1>跨境订单 AI 工作台</h1>
+      <div class="status-row">
+        <span id="statusDot" class="dot"></span>
+        <span id="statusText">正在连接订单数仓...</span>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-title">
+        <span>实时经营概览</span>
+        <button class="refresh-btn" onclick="loadDashboard()">刷新</button>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">总订单数</div>
+          <div class="kpi-value" id="kpiOrders">--</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">SOP 挂载条数</div>
+          <div class="kpi-value" id="kpiSop">--</div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-title"><span>品类明细看板</span></div>
+      <div class="cat-list" id="categoryList">
+        <div class="cat-item">加载中...</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-title"><span>一键测试指令</span></div>
+      <div class="quick-list">
+        <button class="quick-btn" onclick="quickSend('帮我查一下 ORD010 的订单信息，并结合公司 SOP 告诉我这单发货前有哪些必须完成的动作？')">
+          查 ORD010 + SOP 发货清单
+        </button>
+        <button class="quick-btn" onclick="quickSend('帮我录一笔新订单 ORD020，女装，180 美元，并告诉我按规定发什么物流、要不要买保价？')">
+          录新单 ORD020 + 看板自动刷新
+        </button>
+        <button class="quick-btn" onclick="quickSend('发往美国 350 美元的包裹要交关税吗？能低报吗？')">
+          清关与低报红线合规核查
+        </button>
+      </div>
+    </div>
+
+    <button class="reset-btn" onclick="resetSession()">清空记忆 / 新建会话</button>
+  </aside>
+
+  <main class="main">
+    <header class="chat-header">
+      <strong>Agentic RAG 对话终端（查数仓 · 录新单 · 查 SOP）</strong>
+      <span class="session-tag" id="sessionTag"></span>
+    </header>
+
+    <section class="chat-box" id="chatBox"></section>
+
+    <footer class="input-bar">
+      <textarea id="msgInput" placeholder="输入业务问题或录单指令（Enter 发送，Shift+Enter 换行）..."></textarea>
+      <button id="sendBtn" class="send-btn" onclick="sendMessage()">发送</button>
+    </footer>
+  </main>
+
+  <script>
+    let sessionId = "web_" + Math.random().toString(36).slice(2, 10);
+    const chatBox = document.getElementById("chatBox");
+    const msgInput = document.getElementById("msgInput");
+    const sendBtn = document.getElementById("sendBtn");
+
+    function updateSessionTag() {
+      document.getElementById("sessionTag").textContent = "会话 ID: " + sessionId;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/\n/g, "<br>");
+    }
+
+    function appendMessage(role, text, meta = null) {
+      const row = document.createElement("div");
+      row.className = "msg-row " + role;
+
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      bubble.innerHTML = escapeHtml(text);
+      row.appendChild(bubble);
+
+      if (meta && role === "assistant") {
+        const traceCount = (meta.traces || []).length;
+        const details = document.createElement("details");
+        details.className = "trace-box";
+        const summary = document.createElement("summary");
+        summary.textContent = `执行轨迹：调用工具 ${traceCount} 次 · 耗时 ${meta.elapsed_ms} ms · Token ${meta.total_tokens}`;
+        details.appendChild(summary);
+
+        if (traceCount === 0) {
+          const item = document.createElement("div");
+          item.className = "trace-item";
+          item.textContent = "本轮未调用外部工具（直接答复）。";
+          details.appendChild(item);
+        } else {
+          meta.traces.forEach((t) => {
+            const item = document.createElement("div");
+            item.className = "trace-item";
+            const badge = t.status === "ok"
+              ? '<span class="badge-ok">[OK]</span>'
+              : '<span class="badge-err">[ERR]</span>';
+            item.innerHTML = `${badge} Step ${t.step}: <b>${escapeHtml(t.tool)}</b>(${escapeHtml(JSON.stringify(t.args))}) · ${t.elapsed_ms}ms`;
+            details.appendChild(item);
+          });
+        }
+        row.appendChild(details);
+      }
+
+      chatBox.appendChild(row);
+      chatBox.scrollTop = chatBox.scrollHeight;
+      return row;
+    }
+
+    async function loadDashboard() {
+      const dot = document.getElementById("statusDot");
+      const statusText = document.getElementById("statusText");
+      const catList = document.getElementById("categoryList");
+
+      try {
+        const res = await fetch("/api/dashboard");
+        const data = await res.json();
+        document.getElementById("kpiSop").textContent = data.sop_count ?? "--";
+
+        if (!data.api_online) {
+          dot.className = "dot offline";
+          statusText.textContent = "8000 订单服务离线（仅 SOP 可用）";
+          document.getElementById("kpiOrders").textContent = "--";
+          catList.innerHTML = `<div class="cat-item">请先启动 8000 端口的 day10_order_api</div>`;
+          return;
+        }
+
+        dot.className = "dot online";
+        statusText.textContent = "8000 订单库 + SOP 双在线";
+
+        const items = data.summary || [];
+        let totalOrders = 0;
+        catList.innerHTML = "";
+
+        items.forEach((item) => {
+          const count = item.order_count ?? item.count ?? 0;
+          const usd = item.total_usd ?? 0;
+          const cny = item.total_cny ?? 0;
+          totalOrders += count;
+
+          const card = document.createElement("div");
+          card.className = "cat-item";
+          card.innerHTML = `
+            <div class="cat-head">
+              <span>${escapeHtml(item.category)}</span>
+              <span>${count} 单</span>
+            </div>
+            <div class="cat-sub">
+              <span>$${Number(usd).toFixed(2)}</span>
+              <span>¥${Number(cny).toFixed(2)}</span>
+            </div>
+          `;
+          catList.appendChild(card);
+        });
+
+        document.getElementById("kpiOrders").textContent = totalOrders;
+      } catch (err) {
+        dot.className = "dot offline";
+        statusText.textContent = "网关连接失败";
+      }
+    }
+
+    async function sendMessage() {
+      const text = msgInput.value.trim();
+      if (!text || sendBtn.disabled) return;
+
+      msgInput.value = "";
+      appendMessage("user", text);
+      const loadingRow = appendMessage("assistant", "AI 正在思考并检索数据...");
+      sendBtn.disabled = true;
+
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ session_id: sessionId, message: text }),
+        });
+        const data = await res.json();
+        loadingRow.remove();
+
+        if (!res.ok) {
+          appendMessage("assistant", "请求失败：" + (data.detail || res.statusText));
+        } else {
+          appendMessage("assistant", data.reply, data);
+          if (data.order_mutated) {
+            loadDashboard(); // 录单成功后自动刷新左侧看板！
+          }
+        }
+      } catch (err) {
+        loadingRow.remove();
+        appendMessage("assistant", "网络请求异常：" + err.message);
+      } finally {
+        sendBtn.disabled = false;
+        msgInput.focus();
+      }
+    }
+
+    function quickSend(text) {
+      msgInput.value = text;
+      sendMessage();
+    }
+
+    async function resetSession() {
+      await fetch("/api/sessions/" + encodeURIComponent(sessionId), { method: "DELETE" });
+      sessionId = "web_" + Math.random().toString(36).slice(2, 10);
+      updateSessionTag();
+      chatBox.innerHTML = "";
+      appendMessage("assistant", "已为你开启全新会话，之前的对话记忆已清空。请问需要查哪批订单或哪条公司 SOP？");
+    }
+
+    msgInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+
+    // 初始化
+    updateSessionTag();
+    loadDashboard();
+    appendMessage("assistant", "你好！我是跨境订单 AI 经营助手。你可以直接查数仓业绩、录入美元新单，或核查公司物流/审批/清关/售后 SOP。");
+  </script>
+</body>
+</html>
