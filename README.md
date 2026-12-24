@@ -21,3 +21,29 @@
 2. **子表修改隔离**：筛选出的 `valid_df` 需链式调用 `.copy()` 切断与原表关联。
 3. **JSON 数值类型转换**：将 Pandas 聚合后的指标写入 JSON 前需转为 Python 原生 `int` / `float`，避免序列化报错。
 ```[span_2](start_span)[span_2](end_span)
+
+# 跨境电商订单 AI 经营与合规助手（Agentic RAG）
+
+基于 **FastAPI 双微服务 + Function Calling 多步推理 + 本地 SOP RAG 检索 + 自动化评测体系** 打造的跨境电商订单数仓与运营合规工作台。
+
+## 核心架构
+
+- **8000 端口（订单数仓微服务 `02- API与后端/day10_order_api.py`）**：负责 SQLite 订单持久化、实时汇率折算、品类汇总与明细查询。
+- **8001 端口（AI 网关与工作台 `3-AI工作流/day14_agent_server.py`）**：托管多会话隔离引擎（`OrderAgentEngine`）、SOP 检索模块与单页 Web 工作台。
+- **本地知识库（`3-AI工作流/day13_rag_basics.py` + `sop_rules.md`）**：基于中文 Bi-gram 分词与 TF-IDF 权重打分实现 Top-K 条款召回、来源溯源与低分阈值零成本拒答。
+- **自动化回归评测（`3-AI工作流/day15_llm_judge_eval.py`）**：结合「工具轨迹/零报错/要素覆盖」确定性校验与「LLM-as-a-Judge」语义打分，自动输出 Markdown 验收报告。
+
+## 核心工程特性
+
+1. **防御性工具编排**：Schema `enum` 约束 + 工具层脏参数清洗（拦截 `"全部"` 等越界传参）+ `order_id` 精确过滤 + 最大步数熔断。
+2. **多会话隔离与事务回滚**：按 `session_id` 隔离上下文，异常时按快照切片回滚中间 `tool_calls`，杜绝脏历史污染。
+3. **可观测 Web 工作台**：展示实时品类 KPI 看板、折叠式工具执行轨迹（步数、参数、状态、耗时、Token），支持录单后看板自动联动刷新。
+4. **双层安全护栏**：SOP 未命中直接拒答防幻觉；写库工具在缺参且受压迫话术时强制拦截反问。
+
+## 本地运行指南
+
+1. 在项目根目录配置 `.env`（`LLM_API_KEY`、`LLM_BASE_URL`、`LLM_MODEL`）。
+2. 启动订单数仓服务（终端 1）：
+   ```bash
+   cd "02- API与后端"
+   uvicorn day10_order_api:app --port 8000 --reload

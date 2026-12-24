@@ -118,6 +118,14 @@ TOOLS_SCHEMA = [
     {
         "type": "function",
         "function": {
+            "name": "get_category_summary",
+            "description": "获取各商品品类的经营汇总数据（订单总数、美元总额、人民币总额）。",
+            "parameters": {"type": "object", "properties": {}, "required": []}
+        }
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "query_orders",
             "description": "查询跨境订单明细。支持按单号精确查询（传 order_id），或按品类/最低人民币金额筛选。",
             "parameters": {
@@ -141,8 +149,53 @@ TOOLS_SCHEMA = [
             }
         }
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "create_order",
+            "description": "向订单数据库新增或更新一笔美元订单。严禁在用户未明确提供订单号、品类和美元金额三项完整信息时调用本工具，严禁自己猜测、估算或默认填 0 替代缺失金额。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "order_id": {"type": "string", "description": "订单编号，至少 3 位字符，例如 ORD018"},
+                    "category": {
+                        "type": "string",
+                        "enum": ["男装", "女装", "鞋靴", "其他"],
+                        "description": "商品品类"
+                    },
+                    "amount_usd": {
+                        "type": "number",
+                        "description": "用户明确给出的美元金额，必须大于 0；若用户未提供金额，严禁调用本工具，不得填 0 或编造"
+                    }
+                },
+                "required": ["order_id", "category", "amount_usd"]
+            }
+        }
+    },
 
+    {
+        "type": "function",
+        "function": {
+            "name": "search_company_sop",
+            "description": "检索公司跨境物流渠道、包装、保价、风控审批、清关关税、售后退换货及其他公司规章制度。凡涉及业务规则或内部制度问题时必须调用。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "检索关键词或问题，例如“高价值订单 保价 主管审批”或“鞋靴 退换货 运费”"
+                    },
+                    "top_k": {
+                        "type": "integer",
+                        "description": "返回最相关条款数量，默认 2（查复杂跨规则问题时可传 3）"
+                    }
+                },
+                "required": ["query"]
+            }
+        }
+    }
 ]
+
 
 
 # ======================== 三、Agent 多步推理循环 ========================
